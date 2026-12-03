@@ -3,7 +3,7 @@ import {readFileSync} from 'node:fs';
 import {createHash,randomBytes,randomUUID} from 'node:crypto';
 import {ApiError,exactObject,forbidden,invalid,isUuid,sessionRequired} from './errors.mjs';
 import {hashPassword,normalizeUsername,validatePassword,verifyPassword} from './passwords.mjs';
-import {LoginLimiter} from './limiter.mjs';
+import {LoginLimiter,loginAddress} from './limiter.mjs';
 import {businessDate} from './business-date.mjs';
 import {createClosingRoutes} from './closing-routes.mjs';
 import {createSettingsRoutes} from './settings-routes.mjs';
@@ -71,7 +71,7 @@ export async function createApp({pool,limiter=new LoginLimiter(),onInternalError
         await pool.query('SELECT 1');return send(200,{status:'ok',environment,service:'closing-count',version:serviceVersion});
       }
       if(method==='POST'&&path==='/api/v1/auth/login') {
-        limiter.consume('ip:'+req.socket.remoteAddress,10);
+        limiter.consume('ip:'+loginAddress(req,environment),10);
         const body=await readJson(req);exactObject(body,['username','password']);
         const username=normalizeUsername(body.username);
         if(typeof body.password!=='string'||Buffer.byteLength(body.password)>256) throw invalid();

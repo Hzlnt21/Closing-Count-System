@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {configFromEnvironment} from '../src/config.mjs';
 import {hashPassword,verifyPassword,normalizeUsername,validatePassword} from '../src/passwords.mjs';
-import {LoginLimiter} from '../src/limiter.mjs';
+import {LoginLimiter,loginAddress} from '../src/limiter.mjs';
 import {businessDate,validateBusinessSettings} from '../src/business-date.mjs';
 import {exactObject} from '../src/errors.mjs';
 
@@ -40,6 +40,23 @@ test('rate limit enforces current window, expires and fails closed at bounded ca
   now=60000;limiter.consume('user:maya',5);
   for(let i=0;i<4999;i++)limiter.consume('user:'+i,5);
   assert.throws(()=>limiter.consume('user:overflow',5),{code:'LOGIN_RATE_LIMITED'});
+});
+test('DEMO login separates valid Cloudflare visitor addresses forwarded by the loopback proxy',()=>{
+  const request=(address,remoteAddress='127.0.0.1')=>({
+    socket:{remoteAddress},headers:{'x-closing-demo-client-ip':address},
+  });
+  const limiter=new LoginLimiter();
+  const address=request('192.0.2.10');
+  const other=request('192.0.2.11');
+  for(let i=0;i<10;i++)limiter.consume(loginAddress(address,'DEMO'),10);
+  assert.throws(()=>limiter.consume(loginAddress(address,'DEMO'),10),{code:'LOGIN_RATE_LIMITED'});
+  limiter.consume(loginAddress(other,'DEMO'),10);
+  assert.equal(loginAddress(request('2001:0DB8:0000::10'),'DEMO'),loginAddress(request('2001:db8::10'),'DEMO'));
+  assert.equal(loginAddress(address,'QA'),'127.0.0.1');
+  assert.equal(loginAddress(request('192.0.2.10','198.51.100.10'),'DEMO'),'198.51.100.10');
+  for(const value of [undefined,'','invalid','192.0.2.10, 192.0.2.11']) {
+    assert.equal(loginAddress(request(value),'DEMO'),'127.0.0.1');
+  }
 });
 test('business date uses outlet calendar and cutoff across year rollover',()=>{
   assert.equal(businessDate(new Date('2025-12-31T16:59:59Z'),'Asia/Jakarta',0),'2025-12-31');
