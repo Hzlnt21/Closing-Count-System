@@ -94,3 +94,33 @@ Lock computes all results on the server and atomically stores state, captured ac
 Original operation replay returns the original acknowledgement even if today's state/generation is newer. It never repeats a reopen, restores old quantities or creates another report. Native clients must reconcile monotonically and pull current state. The service does not expose report rewrite/delete, client-supplied totals or reviewer impersonation.
 
 Verified service regression: 20 unit tests and 60 real HTTP/PostgreSQL scenarios (64 Node tests including four parent suites). Five new settings scenarios cover authorization/validation, concurrent administrators, frozen dates, transactional rollback and immutable/revoked retries. Earlier lifecycle checkpoint below remains historical. Driver failures after actual report/audit statements, queued membership/session revocation and concurrent lifecycle races are controlled tests. Android/Room, physical HP, budget/provider, public demo and final portfolio acceptance remain separate program phases.
+
+## Pemeriksaan hasil pilot
+
+Setelah closing terkunci, penyelia atau admin dapat memeriksa hasil tanpa mengubah data. Siapkan JSON privat dengan origin layanan, token sesi yang masih aktif, ID outlet dan closing, zona waktu, batas hari bisnis dalam menit sejak tengah malam, dan tanggal closing. Salin ID menu dan bahan dari katalog closing. Isi jumlah dari catatan penjualan dan resep yang telah diperiksa di outlet. Abaikan baris yang jumlahnya nol.
+
+Contoh untuk satu generasi. Jika ada koreksi, masukkan generasi asli dan generasi koreksi di `reports` dengan angka masing-masing.
+
+```json
+{
+  "origin": "https://closing.example.com",
+  "accessToken": "<token sesi aktif>",
+  "outletId": "10000000-0000-4000-8000-000000000001",
+  "timezone": "Asia/Jakarta",
+  "cutoffMinutes": 180,
+  "closingId": "10000000-0000-4000-8000-000000000002",
+  "businessDate": "2026-12-04",
+  "reports": [{
+    "generation": 1,
+    "closingRevision": 4,
+    "menus": [{ "menuId": "10000000-0000-4000-8000-000000000003", "quantity": 3 }],
+    "ingredients": [{ "ingredientId": "10000000-0000-4000-8000-000000000004", "total": 3 }]
+  }]
+}
+```
+
+```powershell
+Get-Content -Raw -Encoding UTF8 -LiteralPath 'D:\private\closing-pilot.json' | node service/demo/verify-pilot-report.mjs
+```
+
+Jalankan dari root repositori. Hasil `PILOT_REPORTS_MATCH` mencatat tanggal, generasi, revisi, dan total porsi yang cocok. Jika pemeriksa menemukan selisih, buka catatan outlet dan laporan untuk meninjaunya sebelum menerima hasil. Simpan token dan berkas input di penyimpanan privat. Cocokkan Excel hasil ekspor APK di perangkat pilot sebagai pemeriksaan tersendiri.
