@@ -8,6 +8,10 @@ val releaseKeystorePath = System.getenv("CLOSING_COUNT_KEYSTORE_PATH")
 val releaseKeystorePassword = System.getenv("CLOSING_COUNT_KEYSTORE_PASSWORD")
 val releaseKeyAlias = System.getenv("CLOSING_COUNT_KEY_ALIAS")
 val releaseKeyPassword = System.getenv("CLOSING_COUNT_KEY_PASSWORD")
+val demoKeystorePath = System.getenv("CLOSING_COUNT_DEMO_KEYSTORE_PATH")
+val demoKeystorePassword = System.getenv("CLOSING_COUNT_DEMO_KEYSTORE_PASSWORD")
+val demoKeyAlias = System.getenv("CLOSING_COUNT_DEMO_KEY_ALIAS")
+val demoKeyPassword = System.getenv("CLOSING_COUNT_DEMO_KEY_PASSWORD")
 val appVersionCode = providers.gradleProperty("versionCodeOverride").orNull?.toInt() ?: 10
 val appVersionName = providers.gradleProperty("versionNameOverride").orNull ?: "0.1.2"
 // Explicit QA-only second installation; release application identity never changes.
@@ -33,6 +37,12 @@ val hasReleaseSigning = listOf(
     releaseKeyAlias,
     releaseKeyPassword,
 ).all { !it.isNullOrBlank() }
+val hasDemoSigning = listOf(
+    demoKeystorePath,
+    demoKeystorePassword,
+    demoKeyAlias,
+    demoKeyPassword,
+).all { !it.isNullOrBlank() }
 
 if (
     gradle.startParameter.taskNames.any { it.contains("release", ignoreCase = true) } &&
@@ -52,6 +62,17 @@ gradle.taskGraph.whenReady {
             "Release artifact tidak boleh dibuat tanpa signing. Lihat RELEASE.md.",
         )
     }
+    val packagesDemo = allTasks.any {
+        it.name == "packageRecruiterDemo" || it.name == "bundleRecruiterDemo"
+    }
+    if (packagesDemo) {
+        if (!hasDemoSigning) throw GradleException("Configure the dedicated Closing Count Demo signing key.")
+        if (localDemo || qaPeer) throw GradleException("Local QA options cannot package Recruiter Demo.")
+        val demoStore = file(requireNotNull(demoKeystorePath)).canonicalFile
+        if (releaseKeystorePath != null && demoStore == file(releaseKeystorePath).canonicalFile) {
+            throw GradleException("Closing Count Demo must use its own keystore.")
+        }
+    }
 }
 
 android {
@@ -69,7 +90,9 @@ android {
         versionCode = appVersionCode
         versionName = appVersionName
         manifestPlaceholders["appLabel"] = "@string/app_name"
+        manifestPlaceholders["allowBackup"] = "true"
         buildConfigField("String", "ONLINE_API_ORIGIN", "\"${providers.gradleProperty("closingApiOrigin").orNull ?: ""}\"")
+        buildConfigField("boolean", "RECRUITER_DEMO", "false")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables.useSupportLibrary = true
@@ -82,6 +105,14 @@ android {
                 storePassword = releaseKeystorePassword
                 keyAlias = releaseKeyAlias
                 keyPassword = releaseKeyPassword
+            }
+        }
+        if (hasDemoSigning) {
+            create("recruiterDemo") {
+                storeFile = file(requireNotNull(demoKeystorePath))
+                storePassword = demoKeystorePassword
+                keyAlias = demoKeyAlias
+                keyPassword = demoKeyPassword
             }
         }
     }
@@ -108,6 +139,16 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
             )
+        }
+        create("recruiterDemo") {
+            applicationIdSuffix = ".recruiterdemo"
+            versionNameSuffix = "-demo"
+            manifestPlaceholders["appLabel"] = "Closing Count Demo"
+            manifestPlaceholders["allowBackup"] = "false"
+            buildConfigField("String", "ONLINE_API_ORIGIN", "\"https://demo-closing.exvelabs.com\"")
+            buildConfigField("boolean", "RECRUITER_DEMO", "true")
+            isDebuggable = false
+            if (hasDemoSigning) signingConfig = signingConfigs.getByName("recruiterDemo")
         }
     }
 

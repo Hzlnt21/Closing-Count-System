@@ -24,7 +24,17 @@ export function stateDirectory(value) {
 export function readJson(file){return JSON.parse(fs.readFileSync(file,'utf8'));}
 export function atomicJson(file,value) {
   const temp=file+'.'+randomUUID()+'.tmp';fs.writeFileSync(temp,JSON.stringify(value,null,2)+'\n',{flag:'wx',mode:0o600});
-  fs.renameSync(temp,file);
+  const wait = process.platform === 'win32' ? new Int32Array(new SharedArrayBuffer(4)) : null;
+  for (let attempt = 0; ; attempt++) {
+    try {
+      fs.renameSync(temp, file);
+      return;
+    } catch (error) {
+      // The Windows controller can briefly hold the old file during a status read.
+      if (!wait || attempt === 9 || !['EBUSY', 'EACCES', 'EPERM'].includes(error.code)) throw error;
+      Atomics.wait(wait, 0, 0, 50);
+    }
+  }
 }
 export function loadState(directory,{create=false}={}) {
   const dir=stateDirectory(directory),file=path.join(dir,'instance.private.json'),passwordFile=path.join(dir,'postgres-password.private.txt');

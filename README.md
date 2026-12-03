@@ -1,5 +1,7 @@
 # Closing Count System
 
+[Kandidat Closing Count Demo untuk Android melalui HTTPS](docs/DEMO_RECRUITER_R1.md) mencakup panduan Admin, Staf, dan Penyelia dari katalog sampai ekspor Excel. Panduan juga mencatat tahap penerimaan VPS dan perangkat sebelum distribusi.
+
 Local transfer acceptance: [CCS07 / PT01-08 evidence mapping](docs/TRANSFER_LOCAL_ACCEPTANCE_R1.md). Account-review/draft copy and main-thread UI publication are corrected; current admin and actual DocumentsUI/controller regressions pass with independent data checks. Physical/public acceptance remains separate from the local candidate below.
 
 Local DEMO candidate0.1.2-demo-local: [acceptance mapping](docs/DEMO_LOCAL_ACCEPTANCE_R1.md), [actual video/screens](docs/demo-media-r1/review.html), [APK/payload guide](docs/DEMO_DISTRIBUTION_R1.md), [reviewer scenarios](docs/DEMO_SCENARIOS.md), [operator guide](docs/DEMO_LOCAL.md). A separate .demo APK uses the isolated local sandbox; owner main-app data remains preserved. [Nine-phase0.1.1 domain baseline](docs/DEMO_NATIVE_R1.md) and [0.1.2 ordering control](docs/DEMO_ORDERING_R1.md) remain explicitly versioned inherited evidence. Current native demo identity/views, media decode, extracted Android build and operator start/stop are verified. Browser playback/render, physical-device and public acceptance remain later checks; no Production/public release is claimed.

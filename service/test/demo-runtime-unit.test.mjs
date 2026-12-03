@@ -5,7 +5,7 @@ import path from 'node:path';
 import os from 'node:os';
 import {randomUUID} from 'node:crypto';
 import {validateContainer,label,volume,resourcesFor} from '../demo/database.mjs';
-import {stateDirectory,loadState,packageRoot,controllerLock} from '../../demo/private-state.mjs';
+import {stateDirectory,loadState,packageRoot,controllerLock,atomicJson} from '../../demo/private-state.mjs';
 test('container identity, bindings, secret mount and volume must all match',()=>{
  const state={passwordFile:'D:/owned-demo/postgres-password.private.txt',value:{version:1,instance:'a'.repeat(48)}};
  const info={Name:'/ccs-portfolio-demo-pg16',Config:{Image:'postgres:16',Labels:{[label]:state.value.instance}},HostConfig:{RestartPolicy:{Name:'no'},Privileged:false,Memory:384*1024*1024,NanoCpus:750000000,PortBindings:{'5432/tcp':[{HostIp:'127.0.0.1',HostPort:'55437'}]}},Mounts:[{Type:'volume',Name:volume,Destination:'/var/lib/postgresql/data'},{Type:'bind',Source:'/run/desktop/mnt/host/d/owned-demo/postgres-password.private.txt',Destination:'/run/secrets/pg-password',RW:false}]};
@@ -44,3 +44,24 @@ test('foreign lock content is preserved and an owned temporary lock is removed n
   await controllerLock(dir,async()=>{assert.equal(JSON.parse(fs.readFileSync(file,'utf8')).format,'closing-count-demo-controller-lock');});assert.equal(fs.existsSync(file),false);
  }finally{if(fs.existsSync(file))fs.unlinkSync(file);fs.rmdirSync(dir);}
 });
+test('Windows status publication recovers from a transient sharing violation',
+ {skip: process.platform!=='win32'}, t=>{
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'ccs-demo-status-')),file=path.join(dir,'active-run.json');
+  fs.writeFileSync(file,JSON.stringify({status:'starting'}));
+  const rename=fs.renameSync;
+  let attempts=0;
+  const renameMock=t.mock.method(fs,'renameSync',(from,to)=>{
+   if(to===file && attempts++===0) throw Object.assign(new Error('File in use'),{code:'EPERM'});
+   return rename(from,to);
+  });
+  try {
+   atomicJson(file,{status:'ready'});
+   assert.equal(attempts,2);
+   assert.deepEqual(JSON.parse(fs.readFileSync(file,'utf8')),{status:'ready'});
+   assert.deepEqual(fs.readdirSync(dir),['active-run.json']);
+  } finally {
+   renameMock.mock.restore();
+   for(const name of fs.readdirSync(dir)) fs.unlinkSync(path.join(dir,name));
+   fs.rmdirSync(dir);
+  }
+ });

@@ -72,7 +72,7 @@ import com.closingcount.app.ui.online.OnlineClosingApp
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ClosingCountApp() {
-    var showOnline by rememberSaveable { mutableStateOf(false) }
+    var showOnline by rememberSaveable { mutableStateOf(BuildConfig.RECRUITER_DEMO) }
     if (showOnline) {
         OnlineClosingApp(onExit = { showOnline = false })
         return

@@ -39,6 +39,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.closingcount.app.BuildConfig
 import com.closingcount.app.R
 import com.closingcount.app.data.online.OnlineCatalog
 import java.time.LocalDate
@@ -271,6 +272,13 @@ fun OnlineClosingApp(onExit: () -> Unit, vm: OnlineViewModel = viewModel()) {
     var username by remember { mutableStateOf(s.identity?.username.orEmpty()) }
     var password by remember { mutableStateOf("") }
     var visible by remember { mutableStateOf(false) }
+    if (BuildConfig.RECRUITER_DEMO) {
+        Text(
+            "Demo · Data latihan",
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.primary,
+        )
+    }
     Text("Closing rapi.\nTim satu angka.", fontSize = 36.sp, lineHeight = 41.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 20.dp))
     Text("Masuk untuk melanjutkan closing outlet bersama tim.", color = MaterialTheme.colorScheme.onSurfaceVariant, lineHeight = 23.sp)
     Paper {
@@ -291,7 +299,12 @@ fun OnlineClosingApp(onExit: () -> Unit, vm: OnlineViewModel = viewModel()) {
             Text(if (s.working) "Memeriksa akun…" else "Masuk")
         }
     }
-    Text("Gunakan akun pribadi yang diberikan pengelola. Perubahan tercatat atas nama akunmu.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Text(
+        if (BuildConfig.RECRUITER_DEMO) "Gunakan akun latihan yang diberikan pengelola."
+        else "Gunakan akun pribadi yang diberikan pengelola. Perubahan tercatat atas nama akunmu.",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
     s.notice?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
     if (s.identity != null) TextButton(onClick = vm::cancelLogin) { Text("Kembali ke draft perangkat") }
 }
