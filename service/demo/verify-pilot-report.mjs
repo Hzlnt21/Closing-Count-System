@@ -46,6 +46,12 @@ export async function verifyPilotReport(input) {
   const targetDate = businessDateInput(input.businessDate);
   const { timezone, cutoffMinutes, reports } = input;
   validateBusinessSettings(timezone, cutoffMinutes);
+  const closingBusinessSettings = input.closingBusinessSettings === undefined ? { timezone, cutoffMinutes } : input.closingBusinessSettings;
+  try {
+    validateBusinessSettings(closingBusinessSettings?.timezone, closingBusinessSettings?.cutoffMinutes);
+  } catch {
+    throw new CheckError('Zona waktu dan jam pergantian hari closing harus lengkap dan valid.');
+  }
   check(Array.isArray(reports) && reports.length >= 1 && reports.length <= 10, 'Masukkan antara satu dan sepuluh generasi laporan.');
   const generations = new Set();
   const expected = reports.map(row => {
@@ -83,12 +89,15 @@ export async function verifyPilotReport(input) {
       closing?.id === closingId && closing.outletId === outletId && closing.state === 'LOCKED' && closing.businessDate === targetDate &&
       closing.generation === reference.generation && closing.closingRevision === reference.closingRevision,
     `${label} tidak cocok dengan closing, tanggal bisnis, atau revisi yang dipilih.`);
+    check(closing.timezone === closingBusinessSettings.timezone && closing.cutoffMinutes === closingBusinessSettings.cutoffMinutes,
+      `${label} memakai zona waktu atau jam pergantian hari closing yang berbeda dari catatan.`);
     check(matches(counts(closing.entries, 'menuId', 'quantity', 500, true), reference.menus), `${label} memiliki jumlah porsi yang berbeda.`);
     check(matches(counts(closing.ingredientTotals, 'id', 'total', 1000), reference.ingredients), `${label} memiliki pemakaian bahan yang berbeda.`);
     verified.push({ generation: reference.generation, closingRevision: reference.closingRevision,
       portions: [...reference.menus.values()].reduce((total, count) => total + count, 0) });
   }
-  return { status: 'PILOT_REPORTS_MATCH', businessDate: targetDate, currentBusinessDate: date.businessDate, reports: verified };
+  return { status: 'PILOT_REPORTS_MATCH', businessDate: targetDate, currentBusinessDate: date.businessDate,
+    closingBusinessSettings: { timezone: closingBusinessSettings.timezone, cutoffMinutes: closingBusinessSettings.cutoffMinutes }, reports: verified };
 }
 
 if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) {

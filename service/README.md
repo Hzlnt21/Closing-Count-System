@@ -99,6 +99,8 @@ Verified service regression: 20 unit tests and 60 real HTTP/PostgreSQL scenarios
 
 Setelah closing terkunci, penyelia atau admin dapat memeriksa hasil tanpa mengubah data. Siapkan JSON privat dengan origin layanan, token sesi yang masih aktif, ID outlet dan closing, zona waktu, batas hari bisnis dalam menit sejak tengah malam, dan tanggal closing. Salin ID menu dan bahan dari katalog closing. Isi jumlah dari catatan penjualan dan resep yang telah diperiksa di outlet. Abaikan baris yang jumlahnya nol.
 
+`timezone` dan `cutoffMinutes` berisi pengaturan outlet saat pemeriksaan. Pemeriksa juga mencocokkan kedua nilai itu dengan setiap laporan terkunci. Jika aturannya berubah sejak closing dibuka, isi `closingBusinessSettings` dengan `timezone` dan `cutoffMinutes` dari catatan closing saat itu agar keduanya diperiksa secara terpisah.
+
 Contoh untuk satu generasi. Jika ada koreksi, masukkan generasi asli dan generasi koreksi di `reports` dengan angka masing-masing.
 
 ```json
