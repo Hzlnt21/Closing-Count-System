@@ -166,6 +166,8 @@ const gateway = createServer({requestTimeout:15000,headersTimeout:10000,maxHeade
   res.setHeader('Referrer-Policy','no-referrer');
   res.setHeader('Cache-Control','no-store');
   const sendHtml = (status,markup) => {
+    // Keep the Origin on same-origin form POSTs while hiding the URL from external sites.
+    res.setHeader('Referrer-Policy','same-origin');
     res.writeHead(status,{'Content-Type':'text/html; charset=utf-8','Content-Security-Policy':"default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"});
     res.end(markup);
   };
