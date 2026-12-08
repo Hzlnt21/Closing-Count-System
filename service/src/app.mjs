@@ -35,7 +35,7 @@ async function transaction(pool,fn,{readOnly=false}={}) {
   catch(error){await client.query('ROLLBACK').catch(()=>{});throw error;}
   finally{client.release();}
 }
-export async function createApp({pool,limiter=new LoginLimiter(),onInternalError=()=>{},environment='QA'}) {
+export async function createApp({pool,limiter=new LoginLimiter(),onInternalError=()=>{},environment='QA',issueToken=()=>randomBytes(32).toString('hex')}) {
   if(!['QA','DEMO'].includes(environment))throw new Error('Unsupported local service profile');
   const dummyHash=await hashPassword(randomBytes(24).toString('hex'));
   async function authenticate(req,db=pool) {
@@ -79,7 +79,7 @@ export async function createApp({pool,limiter=new LoginLimiter(),onInternalError
         const {rows:[account]}=await pool.query('SELECT id,password_hash,active FROM ccs.accounts WHERE username=$1',[username]);
         const valid=await verifyPassword(body.password,account?.password_hash||dummyHash);
         if(!valid||!account?.active) throw new ApiError(401,'INVALID_CREDENTIALS','Username atau password tidak sesuai.');
-        const token=randomBytes(32).toString('hex');
+        const token=issueToken();
         const session=await transaction(pool,async db=>{
           const {rows:[current]}=await db.query('SELECT active,password_hash FROM ccs.accounts WHERE id=$1 FOR UPDATE',[account.id]);
           if(!current?.active||current.password_hash!==account.password_hash) throw new ApiError(401,'INVALID_CREDENTIALS','Username atau password tidak sesuai.');

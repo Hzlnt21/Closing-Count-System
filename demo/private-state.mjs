@@ -36,19 +36,20 @@ export function atomicJson(file,value) {
     }
   }
 }
-export function loadState(directory,{create=false}={}) {
+export function loadState(directory,{create=false,recruiter=false}={}) {
   const dir=stateDirectory(directory),file=path.join(dir,'instance.private.json'),passwordFile=path.join(dir,'postgres-password.private.txt');
   if(!fs.existsSync(file)) {
     if(!create)throw Error('Run init with this private state directory first');
     if(fs.existsSync(dir)&&fs.readdirSync(dir).some(n=>n!=='controller.lock'))throw Error('Refusing nonempty unowned demo state');
     fs.mkdirSync(dir,{recursive:true,mode:0o700});
-    const value={format:'closing-count-local-demo-private',version:2,instance:randomBytes(24).toString('hex'),ownerPassword:randomBytes(32).toString('hex'),appPassword:randomBytes(32).toString('hex')};
+    const value={format:'closing-count-local-demo-private',version:2,instance:randomBytes(24).toString('hex'),...(recruiter?{recruiter:true}:{}),ownerPassword:randomBytes(32).toString('hex'),appPassword:randomBytes(32).toString('hex')};
     fs.writeFileSync(passwordFile,value.ownerPassword,{flag:'wx',mode:0o600});atomicJson(file,value);
   }
   if(fs.lstatSync(file).isSymbolicLink()||!fs.lstatSync(file).isFile()||fs.lstatSync(passwordFile).isSymbolicLink())throw Error('Refusing linked private configuration');
   const value=readJson(file);
-  if(value.format!=='closing-count-local-demo-private'||![1,2].includes(value.version)||!/^[a-f0-9]{48}$/.test(value.instance)||!['ownerPassword','appPassword'].every(k=>/^[a-f0-9]{64}$/.test(value[k]))||fs.readFileSync(passwordFile,'utf8')!==value.ownerPassword)throw Error('Invalid private demo configuration');
-  const config=configFromEnvironment({CCS_ENVIRONMENT:'DEMO',CCS_INSTANCE:value.instance,CCS_DATABASE_URL:`postgresql://ccs_portfolio_app:${value.appPassword}@127.0.0.1:55437/closing_count_portfolio_demo`});
+  if(value.format!=='closing-count-local-demo-private'||Boolean(value.recruiter)!==recruiter||![1,2].includes(value.version)||!/^[a-f0-9]{48}$/.test(value.instance)||!['ownerPassword','appPassword'].every(k=>/^[a-f0-9]{64}$/.test(value[k]))||fs.readFileSync(passwordFile,'utf8')!==value.ownerPassword)throw Error('Invalid private demo configuration');
+  const dbPort=recruiter?55438:55437;
+  const config=configFromEnvironment({CCS_ENVIRONMENT:'DEMO',CCS_DEMO_ACCESS:recruiter?'RECRUITER':undefined,CCS_INSTANCE:value.instance,CCS_DATABASE_URL:`postgresql://ccs_portfolio_app:${value.appPassword}@127.0.0.1:${dbPort}/closing_count_portfolio_demo`});
   return {dir,file,passwordFile,value,config};
 }
 export async function controllerLock(directory,action) {

@@ -33,7 +33,7 @@ export function validateContainer(info,v,state) {
   const ports=info?.HostConfig?.PortBindings,bindings=ports?.['5432/tcp'];
   if(info?.Name!=='/'+resources.container||info?.Config?.Labels?.[label]!==state.value.instance||info.Config.Image!=='postgres:16'||info.HostConfig.RestartPolicy.Name!=='no'
     ||info.HostConfig.Privileged||info.HostConfig.Memory!==384*1024*1024||info.HostConfig.NanoCpus!==750000000
-    ||info.Mounts.length!==2||Object.keys(ports||{}).length!==1||bindings?.length!==1||bindings[0].HostIp!=='127.0.0.1'||bindings[0].HostPort!=='55437'
+    ||info.Mounts.length!==2||Object.keys(ports||{}).length!==1||bindings?.length!==1||bindings[0].HostIp!=='127.0.0.1'||bindings[0].HostPort!==(state.value.recruiter?'55438':'55437')
     ||!info.Mounts.some(m=>m.Type==='volume'&&m.Name===resources.volume&&m.Destination==='/var/lib/postgresql/data')
     ||!info.Mounts.some(m=>m.Type==='bind'&&normalized(m.Source)===normalized(state.passwordFile)&&m.Destination==='/run/secrets/pg-password'&&!m.RW)
     ||v?.Labels?.[label]!==state.value.instance)throw Error('Refusing unowned or unexpected local demo resources');
@@ -44,28 +44,29 @@ export function assertContainer(state) {
 }
 export const appPool=state=>new pg.Pool({connectionString:state.config.databaseUrl,max:4,connectionTimeoutMillis:5000,statement_timeout:10000});
 export const portOpen=port=>new Promise((resolve,reject)=>{const socket=net.connect({host:'127.0.0.1',port});socket.setTimeout(5000);socket.once('connect',()=>{socket.destroy();resolve(true);});socket.once('timeout',()=>{socket.destroy();reject(Error('Local port state unknown'));});socket.once('error',e=>e.code==='ECONNREFUSED'?resolve(false):reject(Error('Local port state unknown')));});
-export async function initializeDatabase(directory) {
+export async function initializeDatabase(directory,{recruiter=false}={}) {
+  const dbPort=recruiter?55438:55437;
   requireLocalDocker();
   if(!inspect('image','postgres:16'))throw Error('Local postgres:16 image is required');
-  if(!fs.existsSync(directory+'/instance.private.json')&&await portOpen(55437))throw Error('Demo database port is occupied; refusing another service');
-  const state=loadState(directory,{create:true});
+  if(!fs.existsSync(directory+'/instance.private.json')&&await portOpen(dbPort))throw Error('Demo database port is occupied; refusing another service');
+  const state=loadState(directory,{create:true,recruiter});
   const resources=resourcesFor(state);let info=inspect('container',resources.container);
   if(info)validateContainer(info,inspect('volume',resources.volume),state);
-  if(!info?.State.Running&&await portOpen(55437))throw Error('Demo database port is occupied; refusing another service');
+  if(!info?.State.Running&&await portOpen(dbPort))throw Error('Demo database port is occupied; refusing another service');
   if(info) {
     if(!info.State.Running)docker('start',resources.container);
   } else {
     const v=inspect('volume',resources.volume);if(v&&v.Labels?.[label]!==state.value.instance)throw Error('Refusing foreign demo volume');
     if(!v)docker('volume','create','--label',`${label}=${state.value.instance}`,resources.volume);
     docker('run','--detach','--name',resources.container,'--restart','no','--label',`${label}=${state.value.instance}`,'--memory','384m','--cpus','0.75',
-      '--publish','127.0.0.1:55437:5432','--mount',`type=volume,source=${resources.volume},target=/var/lib/postgresql/data`,
+      '--publish',`127.0.0.1:${dbPort}:5432`,'--mount',`type=volume,source=${resources.volume},target=/var/lib/postgresql/data`,
       '--mount',`type=bind,source=${state.passwordFile},target=/run/secrets/pg-password,readonly`,
       '--env','POSTGRES_USER=ccs_demo_owner','--env','POSTGRES_DB=postgres','--env','POSTGRES_PASSWORD_FILE=/run/secrets/pg-password','postgres:16');
     validateContainer(inspect('container',resources.container),inspect('volume',resources.volume),state);
   }
   let admin;
   for(let attempt=0;attempt<30;attempt++) {
-    admin=new pg.Client({host:'127.0.0.1',port:55437,database:'postgres',user:'ccs_demo_owner',password:state.value.ownerPassword,connectionTimeoutMillis:1000});
+    admin=new pg.Client({host:'127.0.0.1',port:dbPort,database:'postgres',user:'ccs_demo_owner',password:state.value.ownerPassword,connectionTimeoutMillis:1000});
     try{await admin.connect();break;}catch{await admin.end().catch(()=>{});admin=null;await new Promise(r=>setTimeout(r,400));}
   }
   if(!admin)throw Error('Owned demo database did not become ready');
@@ -80,7 +81,7 @@ export async function initializeDatabase(directory) {
     if(!db.rowCount)await admin.query('CREATE DATABASE closing_count_portfolio_demo OWNER ccs_portfolio_app');
     else if(db.rows[0].rolname!=='ccs_portfolio_app')throw Error('Refusing foreign demo database owner');
   }finally{await admin.end();}
-  const marker=new pg.Client({host:'127.0.0.1',port:55437,database:'closing_count_portfolio_demo',user:'ccs_demo_owner',password:state.value.ownerPassword});
+  const marker=new pg.Client({host:'127.0.0.1',port:dbPort,database:'closing_count_portfolio_demo',user:'ccs_demo_owner',password:state.value.ownerPassword});
   await marker.connect();try {
     const {rows:[table]}=await marker.query("SELECT to_regclass('public.ccs_instance')::text AS name");
     if(!table.name) {

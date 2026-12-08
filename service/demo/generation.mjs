@@ -44,7 +44,7 @@ export function privateGeneration(state,number) {
  }
  return value;
 }
-const catalogFor=g=>normalizeCatalog({
+export const catalogFor=g=>normalizeCatalog({
  ingredientCategories:[{id:g.ids.ingredientCategory,name:'Bahan baku',sortOrder:0}],menuCategories:[{id:g.ids.menuCategory,name:'Coffee',sortOrder:0}],
  ingredients:manifest.ingredients.map((i,index)=>({id:g.ids[i.key],categoryId:g.ids.ingredientCategory,name:i.name,sortOrder:index,active:true})),
  menus:manifest.menus.map((m,index)=>({id:g.ids[m.key],categoryId:g.ids.menuCategory,name:m.name,sortOrder:index,active:true,ingredientIds:m.ingredients.map(k=>g.ids[k])}))
